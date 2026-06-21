@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" id="html-tag">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>הקבלה האמיתית / The Real Receipt</title>
+    <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+    <script src="https://unpkg.com/@zxing/browser@0.1.5/umd/index.min.js"></script>
+    <style>
+        :root{
+            --paper:#fbf7ee;
+            --ink:#1f1b16;
+            --ink-soft:#6b6354;
+            --rule:#d8cfba;
+            --red:#b3261e;
+            --red-soft:#f6e2e0;
+            --green:#1e6b3a;
+            --green-soft:#e3efe2;
+            --accent:#16a34a;
+        }
+
+        *{ box-sizing: border-box; }
+
+        body {
+            font-family: 'Courier New', ui-monospace, SFMono-Regular, Menlo, monospace;
+            background:
+              repeating-linear-gradient(0deg, #ece3cf 0px, #ece3cf 1px, #e5dcc6 1px, #e5dcc6 2px),
+              #e5dcc6;
+            color: var(--ink);
+            margin: 0;
+            padding: 18px 10px 40px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+        }
+
+        .app-container {
+            background: var(--paper);
+            padding: 28px 22px 24px;
+            width: 100%;
+            max-width: 440px;
+            text-align: center;
+            position: relative;
+            box-shadow:
+              0 1px 0 rgba(0,0,0,.03),
+              0 14px 28px -12px rgba(40,30,15,.35),
+              0 2px 6px rgba(40,30,15,.08);
+        }
+
+        .app-container::before,
+        .app-container::after{
+            content:"";
+            position:absolute;
+            left:0; right:0;
+            height:11px;
+            background:
+              linear-gradient(135deg, var(--paper) 50%, transparent 50%) 0 0 / 11px 11px repeat-x,
+              linear-gradient(-135deg, var(--paper) 50%, transparent 50%) 5.5px 0 / 11px 11px repeat-x;
+        }
+        .app-container::before{ top:-10px; transform: scaleY(-1); }
+        .app-container::after{ bottom:-10px; }
+
+        .lang-btn {
+            position: absolute;
+            top: 18px;
+            left: 20px;
+            background: none;
+            border: 1.5px dashed var(--ink-soft);
+            color: var(--ink-soft);
+            padding: 6px 12px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            letter-spacing: .03em;
+        }
+
+        html[dir="ltr"] .lang-btn {
+            left: auto;
+            right: 20px;
+        }
+
+        .glyph{
+            font-size: 32px;
+            display:block;
+            margin-bottom: 6px;
+            filter: sepia(.15);
+        }
+
+        h1 {
+            font-size: 22px;
+            font-weight: 800;
+            margin: 6px 0 4px;
+            color: var(--ink);
+            letter-spacing: .04em;
+            text-transform: uppercase;
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: var(--ink-soft);
+            margin-bottom: 14px;
+        }
+
+        .meta-line{
+            font-size: 12px;
+            color: var(--ink-soft);
+            border-top: 1px dashed var(--rule);
+            border-bottom: 1px dashed var(--rule);
+            padding: 9px 0;
+            margin-bottom: 16px;
+            letter-spacing: .04em;
+        }
+
+        .product-card {
+            border-bottom: 1px dashed var(--rule);
+            padding-bottom: 16px;
+            margin-bottom: 16px;
+            position: relative;
+            text-align: start;
+        }
+
+        .product-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 11px;
+        }
+
+        .product-title {
+            font-weight: 700;
+            font-size: 16px;
+            letter-spacing: .03em;
+        }
+        .item-sku{
+            font-size: 11px;
+            color: var(--ink-soft);
+        }
+
+        .scan-btn {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--ink);
+            color: var(--paper);
+            border: none;
+            padding: 8px 12px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            letter-spacing: .03em;
+        }
+
+        .scan-btn svg {
+            width: 15px;
+            height: 15px;
+        }
+
+        .detected-name {
+            font-size: 13px;
+            color: var(--accent);
+            font-weight: 700;
+            margin-bottom: 8px;
+            min-height: 16px;
+        }
+
+        .field-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .field{
+            flex:1;
+            display:flex;
+            flex-direction:column;
+            gap:3px;
+        }
+        .field label{
+            font-size: 10.5px;
+            color: var(--ink-soft);
+            text-transform: uppercase;
+            letter-spacing: .05em;
+        }
+
+        input {
+            width: 100%;
+            padding: 11px 6px;
+            border: none;
+            border-bottom: 1.5px solid var(--ink);
+            font-family: inherit;
+            font-size: 17px;
+            outline: none;
+            text-align: center;
+            background: transparent;
+            color: var(--ink);
+        }
+        input::placeholder{
+            color: #b9b0a0;
+            font-size: 13px;
+        }
+        input:focus{
+            border-bottom-color: var(--red);
+        }
+
+        input.auto-filled {
+            border-bottom-color: var(--accent);
+            background: var(--green-soft);
+        }
+
+        .qty-block {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 6px;
+        }
+
+        .qty-text {
+            font-size: 11px;
+            color: var(--ink-soft);
+            text-transform: uppercase;
+            letter-spacing: .04em;
+        }
+
+        .qty-actions {
+            display: flex;
+            align-items: center;
+            border: 1.5px solid var(--ink);
+        }
+
+        .qty-btn {
+            width: 32px;
+            height: 32px;
+            background: var(--paper);
+            border: none;
+            font-family: inherit;
+            font-size: 17px;
+            font-weight: 700;
+            cursor: pointer;
+            color: var(--ink);
+        }
+        .qty-btn:active { background: var(--rule); }
+
+        .qty-input {
+            width: 36px;
+            text-align: center;
+            border: none;
+            border-inline: 1.5px solid var(--ink);
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 700;
+            padding: 6px 0;
+            background: transparent;
+            color: var(--ink);
+        }
+
+        .live-summary {
+            font-size: 12px;
+            color: var(--ink-soft);
+            margin-top: 7px;
+            min-height: 15px;
+            letter-spacing: .01em;
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 16px;
+            background: var(--ink);
+            color: var(--paper);
+            border: 2px solid var(--ink);
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            cursor: pointer;
+            margin-top: 4px;
+        }
+        .btn-submit:active{ transform: scale(.98); }
+
+        .result-box {
+            display: none;
+            margin-top: 18px;
+            padding: 17px 15px;
+            border: 2px solid currentColor;
+            font-size: 14.5px;
+            line-height: 1.6;
+            text-align: start;
+            transform: rotate(-0.6deg);
+        }
+
+        .receipt-divider {
+            border-top: 1px dashed currentColor;
+            opacity: .5;
+            margin: 9px 0;
+        }
+
+        .receipt-title {
+            text-align: center;
+            font-weight: 800;
+            font-size: 16px;
+            margin-bottom: 3px;
+            letter-spacing: .05em;
+            text-transform: uppercase;
+        }
+
+        .trap-detected {
+            border-color: var(--red);
+            background-color: var(--red-soft);
+            color: var(--red);
+        }
+
+        .fair-deal {
+            border-color: var(--green);
+            background-color: var(--green-soft);
+            color: var(--green);
+        }
+
+        .footer-note{
+            text-align:center;
+            font-size: 11px;
+            color: var(--ink-soft);
+            margin-top: 18px;
+            letter-spacing: .03em;
+        }
+
+        /* === Scanner overlay === */
+        .scanner-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(10,8,5,0.94);
+            z-index: 999;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            font-family: inherit;
+        }
+
+        .scanner-overlay.active {
+            display: flex;
+        }
+
+        .scanner-video-wrap {
+            position: relative;
+            width: 100%;
+            max-width: 300px;
+            aspect-ratio: 1 / 1;
+            border-radius: 14px;
+            overflow: hidden;
+            background: #000;
+        }
+
+        #scannerVideo {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .scan-frame {
+            position: absolute;
+            top: 20%;
+            left: 10%;
+            right: 10%;
+            bottom: 20%;
+            border: 2.5px solid var(--accent);
+            border-radius: 10px;
+            box-shadow: 0 0 0 9999px rgba(0,0,0,0.35);
+            pointer-events: none;
+        }
+
+        .scanner-status {
+            color: var(--paper);
+            font-size: 15px;
+            margin-top: 16px;
+            text-align: center;
+            min-height: 20px;
+        }
+
+        .manual-entry{
+            margin-top: 18px;
+            width: 100%;
+            max-width: 300px;
+            text-align: center;
+        }
+        .manual-entry-label{
+            color: var(--paper);
+            opacity: .75;
+            font-size: 12px;
+            display: block;
+            margin-bottom: 8px;
+        }
+        .manual-entry-row{
+            display: flex;
+            gap: 6px;
+        }
+        .manual-entry-row input{
+            flex: 1;
+            background: var(--paper);
+            border: none;
+            border-radius: 0;
+            padding: 10px 8px;
+            font-size: 15px;
+            font-family: inherit;
+            color: var(--ink);
+        }
+        .manual-entry-row button{
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 10px 14px;
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .scanner-close {
+            margin-top: 16px;
+            background: var(--paper);
+            color: var(--ink);
+            border: none;
+            padding: 11px 24px;
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 14px;
+            letter-spacing: .04em;
+            cursor: pointer;
+        }
+
+        .cam-banner{
+            display:none;
+            font-size: 12px;
+            color: var(--ink-soft);
+            background: var(--rule);
+            padding: 8px 10px;
+            margin-bottom: 14px;
+            text-align:center;
+            letter-spacing: .02em;
+        }
+        .cam-banner.show{ display:block; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <button class="lang-btn" id="langBtn" onclick="toggleLanguage()">EN</button>
+
+    <span class="glyph">🧾</span>
+    <h1 id="mainTitle">הקבלה האמיתית</h1>
+    <div class="subtitle" id="subTitle">אל תתן להם לעבוד עליך באריזות</div>
+    <div class="meta-line" id="metaLine">השוואה • מחיר ליחידה × כמות</div>
+
+    <div class="cam-banner" id="camBanner"></div>
+
+    <div class="product-card">
+        <div class="product-title-row">
+            <span class="product-title" id="titleA">פריט א׳</span>
+            <button class="scan-btn" onclick="openScanner('A')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg>
+                <span id="scanBtnTextA">סרוק</span>
+            </button>
+        </div>
+        <div class="detected-name" id="detectedNameA"></div>
+        <div class="field-row">
+            <div class="field">
+                <label id="priceLabelA">מחיר ליחידה</label>
+                <input type="text" id="priceA" placeholder="₪" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" oninput="sanitizeNumericInput(this); updateLiveSummary()">
+            </div>
+            <div class="field">
+                <label id="weightLabelA">משקל יחידה</label>
+                <input type="text" id="weightA" placeholder="גרם" inputmode="numeric" pattern="[0-9]*" oninput="sanitizeNumericInput(this); updateLiveSummary()">
+            </div>
+        </div>
+        <div class="qty-block">
+            <span class="qty-text" id="qtyLabelA">כמות אריזות</span>
+            <div class="qty-actions">
+                <button class="qty-btn" onclick="stepQty('qtyA', -1)">−</button>
+                <input type="number" id="qtyA" value="1" class="qty-input" readonly>
+                <button class="qty-btn" onclick="stepQty('qtyA', 1)">+</button>
+            </div>
+        </div>
+        <div class="live-summary" id="summaryA"></div>
+    </div>
+
+    <div class="product-card">
+        <div class="product-title-row">
+            <span class="product-title" id="titleB">פריט ב׳</span>
+            <button class="scan-btn" onclick="openScanner('B')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg>
+                <span id="scanBtnTextB">סרוק</span>
+            </button>
+        </div>
+        <div class="detected-name" id="detectedNameB"></div>
+        <div class="field-row">
+            <div class="field">
+                <label id="priceLabelB">מחיר ליחידה</label>
+                <input type="text" id="priceB" placeholder="₪" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" oninput="sanitizeNumericInput(this); updateLiveSummary()">
+            </div>
+            <div class="field">
+                <label id="weightLabelB">משקל יחידה</label>
+                <input type="text" id="weightB" placeholder="גרם" inputmode="numeric" pattern="[0-9]*" oninput="sanitizeNumericInput(this); updateLiveSummary()">
+            </div>
+        </div>
+        <div class="qty-block">
+            <span class="qty-text" id="qtyLabelB">כמות אריזות</span>
+            <div class="qty-actions">
+                <button class="qty-btn" onclick="stepQty('qtyB', -1)">−</button>
+                <input type="number" id="qtyB" value="1" class="qty-input" readonly>
+                <button class="qty-btn" onclick="stepQty('qtyB', 1)">+</button>
+            </div>
+        </div>
+        <div class="live-summary" id="summaryB"></div>
+    </div>
+
+    <button class="btn-submit" id="submitBtn" onclick="revealTheTrap()">חשוף את האמת 🎯</button>
+
+    <div id="result" class="result-box"></div>
+
+    <div class="footer-note" id="footerNote">המחיר המוזן הוא ליחידה אחת — לא לכל המארז</div>
+</div>
+
+<!-- Scanner overlay -->
+<div class="scanner-overlay" id="scannerOverlay">
+    <div class="scanner-video-wrap">
+        <video id="scannerVideo" autoplay playsinline muted></video>
+        <div class="scan-frame"></div>
+    </div>
+
+    <div class="scanner-status" id="scannerStatus">מתחיל מצלמה...</div>
+
+    <div class="manual-entry">
+        <span class="manual-entry-label" id="manualEntryLabel">או הקלד את המספר שמתחת לברקוד:</span>
+        <div class="manual-entry-row">
+            <input type="text" id="manualBarcodeInput" inputmode="numeric" placeholder="לדוגמה: 7290000066318">
+            <button id="manualEntryBtn" onclick="submitManualBarcode()">אישור</button>
+        </div>
+    </div>
+
+    <button class="scanner-close" id="scannerCloseBtn" onclick="closeScanner()">סגור</button>
+</div>
+
+<script>
+    let currentLang = 'he';
+    let activeSlot = null; // 'A' or 'B'
+    let mediaStream = null;
+    let zxingReader = null;
+    let scanLoopActive = false;
+    let scanControls = null;
+    let availableCameras = [];
+
+    const translations = {
+        he: {
+            langBtn: "EN",
+            mainTitle: "הקבלה האמיתית",
+            subTitle: "אל תתן להם לעבוד עליך באריזות",
+            metaLine: "השוואה • מחיר ליחידה × כמות",
+            titleA: "פריט א׳",
+            titleB: "פריט ב׳",
+            scanBtn: "סרוק",
+            priceLabel: "מחיר ליחידה",
+            weightLabel: "משקל יחידה",
+            weightUnit: "גרם",
+            qtyLabel: "כמות אריזות",
+            submitBtn: "חשוף את האמת 🎯",
+            footerNote: "המחיר המוזן הוא ליחידה אחת — לא לכל המארז",
+            summaryText: (p, w) => `סה"כ לתשלום: ${p} ₪ | משקל כולל: ${w} גרם`,
+            error: "<div class='receipt-title'>⚠️ שגיאת קופה ⚠️</div><div class='receipt-divider'></div>נא להזין נתונים תקינים בשני המוצרים.",
+            equal: (percent) => `<div class='receipt-title'>🧾 סיכום חשבונית 🧾</div><div class='receipt-divider'></div><strong>קנייה הוגנת לחלוטין!</strong><br>הפרש העלויות מזערי ועומד על כ-${percent}%.<br>קח את מה שבא לך, שניהם דילים טובים.`,
+            trapA: (percent) => `<div class='receipt-title'>🚨 מלכודת זוהתה! 🚨</div><div class='receipt-divider'></div>רוצים שתקנה את פריט ב׳ כי הוא כאילו נראה משתלם, אבל במציאות הוא <strong>יקר יותר ב-${percent}%!</strong><br><div class='receipt-divider'></div><strong>המלצת קופה:</strong> שים את <strong>פריט א׳</strong> בעגלה!`,
+            trapB: (percent) => `<div class='receipt-title'>🚨 מלכודת זוהתה! 🚨</div><div class='receipt-divider'></div>האריזה והמחיר של פריט א׳ הם מלכודת. פריט ב׳ חוסך לך כסף והוא <strong>משתלם ב-${percent}% יותר!</strong><br><div class='receipt-divider'></div><strong>המלצת קופה:</strong> שים את <strong>פריט ב׳</strong> בעגלה!`,
+            scanStarting: "מתחיל מצלמה...",
+            scanLooking: "מחפש ברקוד... החזק כ-10-15 ס\"מ מהמסך",
+            scanFound: "ברקוד נמצא! מחפש מוצר...",
+            scanLookupFail: "המוצר לא נמצא במאגר. הזן ידנית.",
+            scanCameraFail: "אין גישה למצלמה. בדוק הרשאות.",
+            scanClose: "סגור",
+            detectedPrefix: "✓ זוהה: ",
+            camReady: "📷 גישת מצלמה מאושרת — מוכן לסרוק",
+            camDenied: "📷 גישה למצלמה לא אושרה. אפשר עדיין להזין נתונים ידנית, או לאשר גישה בלחיצה על \"סרוק\".",
+            manualEntryLabel: "או הקלד את המספר שמתחת לברקוד:",
+            manualEntryBtn: "אישור",
+            manualEntryPlaceholder: "לדוגמה: 7290000066318"
+        },
+        en: {
+            langBtn: "עב",
+            mainTitle: "The Real Receipt",
+            subTitle: "Don't let them trick you with packaging",
+            metaLine: "Comparison • unit price × quantity",
+            titleA: "Item A",
+            titleB: "Item B",
+            scanBtn: "Scan",
+            priceLabel: "Price per unit",
+            weightLabel: "Unit weight",
+            weightUnit: "g",
+            qtyLabel: "Pack quantity",
+            submitBtn: "Expose the Truth 🎯",
+            footerNote: "Enter the price of one unit — not the whole pack",
+            summaryText: (p, w) => `Total: ${p} ₪ | Total weight: ${w}g`,
+            error: "<div class='receipt-title'>⚠️ RECEIPT ERROR ⚠️</div><div class='receipt-divider'></div>Please fill all fields to compare values.",
+            equal: (percent) => `<div class='receipt-title'>🧾 OFFICIAL RECEIPT 🧾</div><div class='receipt-divider'></div><strong>Fair Deal!</strong><br>The cost difference is minimal (around ${percent}%). Both options are completely fine.`,
+            trapA: (percent) => `<div class='receipt-title'>🚨 TRAP DETECTED 🚨</div><div class='receipt-divider'></div>They want you to buy Item B, but it is actually <strong>${percent}% more expensive</strong> per 100g!<br><div class='receipt-divider'></div><strong>Recommendation:</strong> Add <strong>Item A</strong> to cart.`,
+            trapB: (percent) => `<div class='receipt-title'>🚨 TRAP DETECTED 🚨</div><div class='receipt-divider'></div>Item A is a rip-off. Item B saves you cash and is <strong>${percent}% cheaper</strong> per 100g!<br><div class='receipt-divider'></div><strong>Recommendation:</strong> Add <strong>Item B</strong> to cart.`,
+            scanStarting: "Starting camera...",
+            scanLooking: "Looking for barcode... hold it 10-15cm from the screen",
+            scanFound: "Barcode found! Looking up product...",
+            scanLookupFail: "Product not found in database. Enter manually.",
+            scanCameraFail: "Camera access denied. Check permissions.",
+            scanClose: "Close",
+            detectedPrefix: "✓ Detected: ",
+            camReady: "📷 Camera access granted — ready to scan",
+            camDenied: "📷 Camera access wasn't granted. You can still enter data manually, or tap \"Scan\" to try again.",
+            manualEntryLabel: "Or type the number below the barcode:",
+            manualEntryBtn: "Submit",
+            manualEntryPlaceholder: "e.g. 7290000066318"
+        }
+    };
+
+    function sanitizeNumericInput(input) {
+        // Allow only digits and a single decimal separator (comma or dot), normalized to a dot.
+        // This avoids the native type="number" quirks on iOS (stray leading "0", RTL caret jumps, etc).
+        let val = input.value;
+        val = val.replace(/[^\d.,]/g, '');
+        val = val.replace(',', '.');
+
+        const firstDot = val.indexOf('.');
+        if (firstDot !== -1) {
+            val = val.slice(0, firstDot + 1) + val.slice(firstDot + 1).replace(/\./g, '');
+        }
+
+        input.value = val;
+    }
+
+    function stepQty(id, amount) {
+        const input = document.getElementById(id);
+        let val = parseInt(input.value) + amount;
+        if (val < 1) val = 1;
+        input.value = val;
+        updateLiveSummary();
+    }
+
+    function updateLiveSummary() {
+        ['A', 'B'].forEach(suffix => {
+            const price = parseFloat(document.getElementById(`price${suffix}`).value) || 0;
+            const weight = parseFloat(document.getElementById(`weight${suffix}`).value) || 0;
+            const qty = parseInt(document.getElementById(`qty${suffix}`).value) || 1;
+
+            const summaryDiv = document.getElementById(`summary${suffix}`);
+            if (price > 0 && weight > 0) {
+                const totalP = (price * qty).toFixed(2);
+                const totalW = weight * qty;
+                summaryDiv.innerHTML = translations[currentLang].summaryText(totalP, totalW);
+            } else {
+                summaryDiv.innerHTML = "";
+            }
+        });
+    }
+
+    function toggleLanguage() {
+        currentLang = currentLang === 'he' ? 'en' : 'he';
+        const html = document.getElementById('html-tag');
+
+        html.setAttribute('dir', currentLang === 'he' ? 'rtl' : 'ltr');
+        html.setAttribute('lang', currentLang);
+
+        const t = translations[currentLang];
+
+        document.getElementById('langBtn').innerText = t.langBtn;
+        document.getElementById('mainTitle').innerText = t.mainTitle;
+        document.getElementById('subTitle').innerText = t.subTitle;
+        document.getElementById('metaLine').innerText = t.metaLine;
+        document.getElementById('titleA').innerText = t.titleA;
+        document.getElementById('titleB').innerText = t.titleB;
+        document.getElementById('submitBtn').innerText = t.submitBtn;
+        document.getElementById('footerNote').innerText = t.footerNote;
+        document.getElementById('qtyLabelA').innerText = t.qtyLabel;
+        document.getElementById('qtyLabelB').innerText = t.qtyLabel;
+        document.getElementById('scanBtnTextA').innerText = t.scanBtn;
+        document.getElementById('scanBtnTextB').innerText = t.scanBtn;
+        document.getElementById('scannerCloseBtn').innerText = t.scanClose;
+        document.getElementById('manualEntryLabel').innerText = t.manualEntryLabel;
+        document.getElementById('manualEntryBtn').innerText = t.manualEntryBtn;
+        document.getElementById('manualBarcodeInput').placeholder = t.manualEntryPlaceholder;
+        document.getElementById('priceLabelA').innerText = t.priceLabel;
+        document.getElementById('priceLabelB').innerText = t.priceLabel;
+        document.getElementById('weightLabelA').innerText = t.weightLabel;
+        document.getElementById('weightLabelB').innerText = t.weightLabel;
+
+        document.getElementById('priceA').placeholder = currentLang === 'he' ? '₪' : '$';
+        document.getElementById('priceB').placeholder = currentLang === 'he' ? '₪' : '$';
+        document.getElementById('weightA').placeholder = t.weightUnit;
+        document.getElementById('weightB').placeholder = t.weightUnit;
+
+        // refresh cam banner text if currently shown
+        const banner = document.getElementById('camBanner');
+        if (banner.classList.contains('show')) {
+            banner.innerText = banner.dataset.state === 'ready' ? t.camReady : t.camDenied;
+        }
+
+        updateLiveSummary();
+        document.getElementById('result').style.display = "none";
+    }
+
+    function revealTheTrap() {
+        const priceA = parseFloat(document.getElementById('priceA').value);
+        const weightA = parseFloat(document.getElementById('weightA').value);
+        const qtyA = parseInt(document.getElementById('qtyA').value) || 1;
+
+        const priceB = parseFloat(document.getElementById('priceB').value);
+        const weightB = parseFloat(document.getElementById('weightB').value);
+        const qtyB = parseInt(document.getElementById('qtyB').value) || 1;
+
+        const resultDiv = document.getElementById('result');
+
+        if (!priceA || !weightA || !priceB || !weightB) {
+            resultDiv.style.display = "block";
+            resultDiv.className = "result-box trap-detected";
+            resultDiv.innerHTML = translations[currentLang].error;
+            return;
+        }
+
+        const totalPriceA = priceA * qtyA;
+        const totalWeightA = weightA * qtyA;
+
+        const totalPriceB = priceB * qtyB;
+        const totalWeightB = weightB * qtyB;
+
+        const costA = (totalPriceA / totalWeightA) * 100;
+        const costB = (totalPriceB / totalWeightB) * 100;
+
+        resultDiv.style.display = "block";
+
+        const cheaperA = costA < costB;
+        const expensiveCost = cheaperA ? costB : costA;
+        const cheaperCost = cheaperA ? costA : costB;
+
+        const lossPercent = ((expensiveCost - cheaperCost) / cheaperCost) * 100;
+
+        if (lossPercent < 7.5) {
+            resultDiv.className = "result-box fair-deal";
+            resultDiv.innerHTML = translations[currentLang].equal(lossPercent.toFixed(1));
+            return;
+        }
+
+        resultDiv.className = "result-box trap-detected";
+        if (cheaperA) {
+            resultDiv.innerHTML = translations[currentLang].trapA(lossPercent.toFixed(0));
+        } else {
+            resultDiv.innerHTML = translations[currentLang].trapB(lossPercent.toFixed(0));
+        }
+    }
+
+    /* ============== BARCODE SCANNING ============== */
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const manualInput = document.getElementById('manualBarcodeInput');
+        manualInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') submitManualBarcode();
+        });
+    });
+
+    async function openScanner(slot) {
+        activeSlot = slot;
+        const overlay = document.getElementById('scannerOverlay');
+        const statusEl = document.getElementById('scannerStatus');
+        document.getElementById('manualBarcodeInput').value = '';
+        overlay.classList.add('active');
+        statusEl.innerText = translations[currentLang].scanStarting;
+
+        await initReaderAndDevices();
+    }
+
+    async function initReaderAndDevices() {
+        const statusEl = document.getElementById('scannerStatus');
+
+        if (!window.ZXing || !window.ZXingBrowser) {
+            statusEl.innerText = translations[currentLang].scanCameraFail;
+            console.error('ZXing libraries did not load');
+            return;
+        }
+
+        const hints = new Map();
+        const formats = [
+            ZXing.BarcodeFormat.EAN_13,
+            ZXing.BarcodeFormat.EAN_8,
+            ZXing.BarcodeFormat.UPC_A,
+            ZXing.BarcodeFormat.UPC_E,
+            ZXing.BarcodeFormat.CODE_128
+        ];
+        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+
+        const reader = new ZXingBrowser.BrowserMultiFormatReader(hints);
+        reader.timeBetweenDecodingAttempts = 100;
+        zxingReader = reader;
+
+        const videoEl = document.getElementById('scannerVideo');
+        statusEl.innerText = translations[currentLang].scanLooking;
+
+        // Step 1: a throwaway generic request, just to unlock real camera labels
+        // (labels are blank until permission has been granted at least once).
+        // We immediately stop it and open the real, specific camera right after —
+        // this is a single logical "ask", not a stacked double-request.
+        let pickedDeviceId = null;
+        try {
+            const warmup = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: 'environment' } },
+                audio: false
+            });
+
+            const allDevices = await ZXingBrowser.BrowserCodeReader.listVideoInputDevices();
+            const devices = allDevices.filter(d => d.kind === 'videoinput');
+            availableCameras = devices;
+
+            const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+                          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+            if (isIOS) {
+                // Confirmed WebKit bug (bugs.webkit.org #253186): since iOS 16.4,
+                // {facingMode: 'environment'} silently returns the Ultra Wide lens
+                // instead of the standard Wide one — no autofocus, distorted image.
+                // Camera labels are localized per device language, so matching on
+                // label text ("back", "rear", etc.) is unreliable here. The stable
+                // workaround (used in production by other camera-based web apps):
+                // the SECOND device in the enumerated list is reliably the correct
+                // rear/wide camera on iOS, regardless of label language.
+                if (devices.length >= 2) {
+                    pickedDeviceId = devices[1].deviceId;
+                } else if (devices.length === 1) {
+                    pickedDeviceId = devices[0].deviceId;
+                }
+            } else {
+                // Android/desktop: label-based matching works fine and is more precise.
+                const backCams = devices.filter(d => /back|rear|environment/i.test(d.label));
+                const standardWide = backCams.find(d => !/ultra[\s-]?wide|wide[\s-]?angle|tele/i.test(d.label));
+                const picked = standardWide || backCams[0];
+                if (picked) pickedDeviceId = picked.deviceId;
+            }
+
+            // Stop the warmup stream; we'll open the real one with the exact device below.
+            warmup.getTracks().forEach(t => t.stop());
+        } catch (err) {
+            console.error('getUserMedia failed', err && err.name, err);
+            statusEl.innerText = translations[currentLang].scanCameraFail;
+            return;
+        }
+
+        // Step 2: open the specific camera we picked (or fall back to a generic
+        // environment-facing request if we couldn't identify one for some reason).
+        let stream;
+        try {
+            const constraints = pickedDeviceId
+                ? { video: { deviceId: { exact: pickedDeviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }
+                : { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false };
+            stream = await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (err) {
+            console.error('Opening selected camera failed', err && err.name, err);
+            statusEl.innerText = translations[currentLang].scanCameraFail;
+            return;
+        }
+
+        mediaStream = stream;
+        videoEl.srcObject = stream;
+        try { await videoEl.play(); } catch (e) {}
+
+        // Nudge continuous autofocus if the track supports it (mainly helps Android Chrome).
+        try {
+            const track = stream.getVideoTracks()[0];
+            const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+            if (caps.focusMode && caps.focusMode.includes('continuous')) {
+                await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+            }
+        } catch (focusErr) {
+            console.warn('Could not apply focus constraint', focusErr);
+        }
+
+        scanLoopActive = true;
+        try {
+            scanControls = await reader.decodeFromStream(stream, videoEl, (result, err, controls) => {
+                if (result && scanLoopActive) {
+                    scanLoopActive = false;
+                    const barcode = result.getText ? result.getText() : result.text;
+                    onBarcodeDetected(barcode);
+                }
+                // err fires repeatedly with "NotFoundException" while no code is in view — that's expected, ignore it.
+            });
+        } catch (decodeErr) {
+            console.error('decodeFromStream failed', decodeErr);
+            statusEl.innerText = translations[currentLang].scanCameraFail;
+        }
+    }
+
+    async function stopCurrentStream() {
+        scanLoopActive = false;
+        if (scanControls) {
+            try { scanControls.stop(); } catch (e) {}
+            scanControls = null;
+        }
+        const videoEl = document.getElementById('scannerVideo');
+        if (videoEl && videoEl.srcObject) {
+            videoEl.srcObject.getTracks().forEach(track => track.stop());
+            videoEl.srcObject = null;
+        }
+        if (mediaStream) {
+            mediaStream.getTracks().forEach(track => track.stop());
+            mediaStream = null;
+        }
+    }
+
+    function submitManualBarcode() {
+        const input = document.getElementById('manualBarcodeInput');
+        const code = input.value.trim();
+        if (!code) return;
+        scanLoopActive = false;
+        onBarcodeDetected(code);
+    }
+
+    async function onBarcodeDetected(barcode) {
+        const statusEl = document.getElementById('scannerStatus');
+        statusEl.innerText = translations[currentLang].scanFound;
+
+        try {
+            const resp = await fetch(`https://world.openfoodfacts.org/api/v2/product/${barcode}.json`);
+            const data = await resp.json();
+
+            if (data.status === 1 && data.product) {
+                const product = data.product;
+                const name = product.product_name || product.product_name_he || product.generic_name || barcode;
+                let weight = null;
+
+                if (product.product_quantity) {
+                    weight = parseFloat(product.product_quantity);
+                } else if (product.quantity) {
+                    const match = product.quantity.match(/([\d.,]+)\s*(g|gr|ml|kg|l)/i);
+                    if (match) {
+                        let val = parseFloat(match[1].replace(',', '.'));
+                        const unit = match[2].toLowerCase();
+                        if (unit === 'kg' || unit === 'l') val *= 1000;
+                        weight = val;
+                    }
+                }
+
+                fillSlot(activeSlot, name, weight);
+            } else {
+                statusEl.innerText = translations[currentLang].scanLookupFail;
+                setTimeout(closeScanner, 1800);
+                return;
+            }
+        } catch (e) {
+            console.error(e);
+            statusEl.innerText = translations[currentLang].scanLookupFail;
+            setTimeout(closeScanner, 1800);
+            return;
+        }
+
+        closeScanner();
+    }
+
+    function fillSlot(slot, name, weight) {
+        const nameEl = document.getElementById(`detectedName${slot}`);
+        nameEl.innerText = translations[currentLang].detectedPrefix + name;
+
+        if (weight) {
+            const weightInput = document.getElementById(`weight${slot}`);
+            weightInput.value = Math.round(weight);
+            weightInput.classList.add('auto-filled');
+        }
+        updateLiveSummary();
+    }
+
+    function closeScanner() {
+        scanLoopActive = false;
+        const overlay = document.getElementById('scannerOverlay');
+        overlay.classList.remove('active');
+
+        if (scanControls) {
+            try { scanControls.stop(); } catch (e) {}
+            scanControls = null;
+        }
+
+        if (zxingReader) {
+            try { zxingReader.reset(); } catch (e) {}
+            zxingReader = null;
+        }
+
+        const videoEl = document.getElementById('scannerVideo');
+        if (videoEl && videoEl.srcObject) {
+            videoEl.srcObject.getTracks().forEach(track => track.stop());
+            videoEl.srcObject = null;
+        }
+
+        if (mediaStream) {
+            mediaStream.getTracks().forEach(track => track.stop());
+            mediaStream = null;
+        }
+
+        availableCameras = [];
+    }
+</script>
+</body>
+</html>
